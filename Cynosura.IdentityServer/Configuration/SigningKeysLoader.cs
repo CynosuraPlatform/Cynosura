@@ -23,7 +23,9 @@ internal static class SigningKeysLoader
                 throw new InvalidOperationException("There was an error loading the certificate. No password was provided.");
             }
 
-            return new X509Certificate2(path, password, keyStorageFlags);
+            return X509Certificate2.GetCertContentType(path) == X509ContentType.Pkcs12
+                ? X509CertificateLoader.LoadPkcs12FromFile(path, password, keyStorageFlags)
+                : X509CertificateLoader.LoadCertificateFromFile(path);
         }
         catch (CryptographicException e)
         {

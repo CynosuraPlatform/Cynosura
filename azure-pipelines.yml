@@ -6,13 +6,13 @@ trigger:
 pr: none
 
 pool:
-  vmImage: 'ubuntu-22.04'
+  vmImage: 'ubuntu-latest'
 
 steps:
 - task: UseDotNet@2
   inputs:
     packageType: 'sdk'
-    version: '8.x'
+    version: '10.x'
 - task: DotNetCoreCLI@2
   displayName: dotnet pack
   inputs:
