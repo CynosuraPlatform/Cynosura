@@ -20,18 +20,32 @@ steps:
     packagesToPack: '**/*.csproj'
     versioningScheme: 'off'
 
-- task: DotNetCoreCLI@2
-  displayName: nuget push
-  inputs:
-    command: 'push'
-    packagesToPush: '$(Build.ArtifactStagingDirectory)/**/*.nupkg;!$(Build.ArtifactStagingDirectory)/**/*.symbols.nupkg'
-    nuGetFeedType: 'external'
-    publishFeedCredentials: 'NuGet'
+- bash: |
+    set -euo pipefail
+    for name in NUGET_API_KEY GITHUB_PACKAGES_TOKEN; do
+      if [[ -z "${!name:-}" || "${!name:-}" == '$('* ]]; then
+        echo "Missing pipeline secret $name" >&2
+        exit 1
+      fi
+    done
 
-- task: DotNetCoreCLI@2
-  displayName: nuget push to github
-  inputs:
-    command: 'push'
-    packagesToPush: '$(Build.ArtifactStagingDirectory)/**/*.nupkg;!$(Build.ArtifactStagingDirectory)/**/*.symbols.nupkg'
-    nuGetFeedType: 'external'
-    publishFeedCredentials: 'Github Package Registry'
+    shopt -s globstar nullglob
+    packages=()
+    for file in "$BUILD_ARTIFACTSTAGINGDIRECTORY"/**/*.nupkg; do
+      [[ "$file" == *.symbols.nupkg ]] || packages+=("$file")
+    done
+    if (( ${#packages[@]} == 0 )); then
+      echo "No NuGet packages found" >&2
+      exit 1
+    fi
+
+    for package in "${packages[@]}"; do
+      dotnet nuget push "$package" --skip-duplicate \
+        --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+      dotnet nuget push "$package" --skip-duplicate \
+        --source https://nuget.pkg.github.com/CynosuraPlatform/index.json --api-key "$GITHUB_PACKAGES_TOKEN"
+    done
+  displayName: Publish to NuGet.org and GitHub Packages
+  env:
+    NUGET_API_KEY: $(NUGET_API_KEY)
+    GITHUB_PACKAGES_TOKEN: $(GITHUB_PACKAGES_TOKEN)
